@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 DEVKITPRO ?= /opt/devkitpro
 PYTHON ?= python3
-VERSION := 0.1
+VERSION := 1.0.0
 TITLE_ID := 0400CE0025D42000
 MOD := FC27-60fps
 PREFIX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
-ARCH := -mcpu=cortex-a78c+crypto -fPIC
+ARCH := -mcpu=cortex-a78c+crypto -fPIC -ffixed-x18
 CFLAGS := $(ARCH) -std=gnu11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -ffunction-sections \
     -fno-stack-protector -ffreestanding -fno-tree-loop-distribute-patterns
 MOD_PATH := switch/seedswap/mods/$(TITLE_ID)/$(MOD)
 ZIP := dist/$(MOD)-$(VERSION).zip
+OBJECTS := build/crt0.o $(patsubst source/%.c,build/%.o,$(wildcard source/*.c))
 
 all: build/subsdk9
 
@@ -17,11 +18,11 @@ build/crt0.o: source/crt0.s
 	mkdir -p $(@D)
 	$(PREFIX)gcc $(ARCH) -c $< -o $@
 
-build/fps60.o: source/fps60.c
+build/%.o: source/%.c $(wildcard source/*.h)
 	mkdir -p $(@D)
 	$(PREFIX)gcc $(CFLAGS) -c $< -o $@
 
-build/module.elf: build/crt0.o build/fps60.o tools/module.ld
+build/module.elf: $(OBJECTS) tools/module.ld
 	$(PREFIX)gcc $(ARCH) -nostdlib -nostartfiles -shared -Wl,-T,tools/module.ld -Wl,--gc-sections \
 	    -Wl,-z,text -Wl,--build-id=sha1 -Wl,--hash-style=sysv -Wl,-init=moduleInit $(filter %.o,$^) -o $@
 
